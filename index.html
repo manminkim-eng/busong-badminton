@@ -991,8 +991,7 @@ function renderSms(){
       <label class="form-label">문자 템플릿</label>
       <select class="form-input" id="smsTpl" onchange="renderSmsPreview()">
         <option value="duty">📢 당번 안내 (일반)</option>
-        <option value="remind">⏰ 당번 전날 알림</option>
-        <option value="cert">🏆 임명장 발송 안내</option>
+        <option value="remind">⏰ 당번 전날 알림 (임명장 첨부)</option>
         <option value="custom">✏️ 직접 입력</option>
       </select>
     </div>
@@ -1022,13 +1021,23 @@ const SERVICE_QUOTES=[
   "봉사는 받은 것을 돌려주는 가장 아름다운 운동입니다.",
   "당신이 있어 부송의 코트는 늘 새 아침입니다."
 ];
+// ── 부송의 마음 (당번 전날 알림 문자) · 회차 진행 3단계(시작·중반·마무리)로 선택 ──
+const POEM_CLOSE='두 분이 계셔서 부송은 오늘도 빛납니다.';
 const SERVICE_POEMS=[
-  "셔틀콕이 오가는 자리마다\n누군가의 손길이 머물러 있습니다.\n오늘 그 손길의 주인은 당신,\n고맙습니다 — 부송의 빛이 되어주어서.",
-  "빗자루가 지나간 자리엔\n먼지가 아니라 마음이 닦입니다.\n당신의 두 손이 만든 깨끗함 위에서\n우리는 또 하나가 됩니다.",
-  "누군가는 치고\n누군가는 닦습니다.\n그 둘이 하나 될 때\n부송은 비로소 완성됩니다."
+  '부송의 새 계절, 그 첫 문을 여는 두 분의 손길,',        // ① 시작
+  '부송의 한가운데를 묵묵히 지키는 두 분의 정성,',        // ② 중반
+  '부송의 한 계절을 끝까지 함께 맺는 두 분의 수고,'       // ③ 마무리
 ];
 function pickQuote(seed){const n=SERVICE_QUOTES.length;return SERVICE_QUOTES[(((seed||0)%n)+n)%n];}
-function pickPoem(seed){const n=SERVICE_POEMS.length;return SERVICE_POEMS[(((seed||0)%n)+n)%n];}
+function pickPoem(sched){
+  let stage=0;
+  const r=sched&&ROUNDS.find(x=>sched.startDate>=x.start && sched.startDate<=x.end);
+  if(r){
+    const t0=Date.parse(r.start), t1=Date.parse(r.end), t=Date.parse(sched.startDate);
+    stage=Math.min(2,Math.floor((t-t0)/(t1-t0)*3));   // 0·1·2
+  }
+  return `${SERVICE_POEMS[stage]}\n${POEM_CLOSE}`;
+}
 
 function getSmsText(sched,member,tpl,customText){
   const ms=getSchedMembers(sched);
@@ -1072,27 +1081,10 @@ ${member.name} 회원님, 내일 청소당번입니다!
 ${others?`📞 동료: ${others}`:''}
 
 만물쇼핑에서 열쇠를 꼭 수령해 주세요 🔑
-
-🌿 오늘의 봉사 한마디
-「${pickQuote(sched.id)}」
-
--부송 배드민턴클럽 남부회장-`;
-  }
-  if(tpl==='cert'){
-    return `[부송클럽 청소당번 임명장]
-
-${member.name} 회원님께 📜
-
-청소 당번 임명장을 발송합니다.
-
-📅 기간: ${period}
-👥 당번: ${names}
-
-임명장 이미지를 함께 발송드립니다.
-소중한 봉사 감사드립니다 🏆
+임명장 이미지를 함께 발송드립니다 📜
 
 🌿 부송의 마음
-${pickPoem(sched.id)}
+${pickPoem(sched)}
 
 -부송 배드민턴클럽 남부회장-`;
   }
