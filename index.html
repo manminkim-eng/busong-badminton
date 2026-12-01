@@ -735,9 +735,10 @@ function generateCert(){
   ctx.fillStyle=C.bg; ctx.fillRect(0,0,W,H);
 
   // 상단 그라데이션 (1c: height 400 → 800)
-  const hg=ctx.createLinearGradient(0,0,W,800);
-  hg.addColorStop(0,'#16266b'); hg.addColorStop(0.60,'#0e1a45'); hg.addColorStop(1,C.bg);
-  ctx.fillStyle=hg; ctx.fillRect(0,0,W,800);
+  // 세로 그라데이션으로 바꿔 800px 아래 바탕과 경계 없이 이어지게 함 (Ver3.1)
+  const hg=ctx.createLinearGradient(0,0,0,900);
+  hg.addColorStop(0,'#16266b'); hg.addColorStop(0.55,'#0e1a45'); hg.addColorStop(1,C.bg);
+  ctx.fillStyle=hg; ctx.fillRect(0,0,W,900);
 
   // 좌상단 금색 링 (1c: -40,-40 / 280 / border 44 → ×2)
   ctx.save();
@@ -788,9 +789,12 @@ function generateCert(){
   ctx.strokeStyle=C.goldRim; ctx.lineWidth=6;
   ctx.beginPath(); ctx.arc(ECX,ECY,EMS/2-3,0,Math.PI*2); ctx.stroke();
 
-  ctx.fillStyle=C.t40; ctx.font=FE(700,20); ctx.textAlign='left';
-  const s26w=lsWidth('SEASON 26',4.8);
-  lsText('SEASON 26',ECX-s26w/2,272,4.8);
+  // 엠블럼 아래 회차 표기 (ROUNDS 순번에서 자동 계산)
+  const rIdx=ROUNDS.findIndex(x=>sched.startDate>=x.start && sched.startDate<=x.end);
+  const rLabel=rIdx>=0?`${rIdx+1}회차 당번`:'청소 당번';
+  ctx.fillStyle=C.t40; ctx.font=F(700,22); ctx.textAlign='left';
+  const rlw=lsWidth(rLabel,4);
+  lsText(rLabel,Math.min(ECX-rlw/2,W-PAD-rlw),270,4);
 
   // ══════════ 당번자 카드 ══════════
   const cardY=468, cardPX=56, cardPY=68;
@@ -850,9 +854,14 @@ function generateCert(){
   ctx.textAlign='left'; ctx.textBaseline='top';
 
   // ══════════ 본문 ══════════
-  const bodyY=cardY+cardH+152, bodyX=PAD+40, bodyW=CW-40;
+  // 하단 고정 블록 높이를 먼저 구해, 카드와 슬로건 사이 가운데에 본문을 배치 (Ver3.1)
+  const FOOT_PB=40, FOOT_FS=20, SIG_MT=68, SIG_PT=52, SLOG_H=86;
+  const sigH=24+18+42+20+23;
+  const bottomH=SLOG_H+SIG_MT+SIG_PT+sigH+32+FOOT_FS+FOOT_PB;
+  const who=ms.length===1?'귀하':ms.length===2?'두 분':ms.length===3?'세 분':`${ms.length}분`;
+  const bodyX=PAD+40, bodyW=CW-40;
   const segs=[
-    {t:'귀하를 부송 배드민턴 클럽의 원활한 활동과 발전을 이끌어주실 ',c:C.t85,w:400},
+    {t:`${who}${ms.length===1?'를':'을'} 부송 배드민턴 클럽의 원활한 활동과 발전을 이끌어주실 `,c:C.t85,w:400},
     {t:"자랑스러운 ‘당번 봉사자’",c:C.gold,w:700},
     {t:'로 ',c:C.t85,w:400},
     {t:'임명합니다.',c:C.tw,w:700}
@@ -872,6 +881,23 @@ function generateCert(){
     if(!lines[lines.length-1].length && /^\s+$/.test(tk.t)) return;   // 줄머리 공백 제거
     lines[lines.length-1].push(tk); lw+=tw;
   });
+  // 부연 문구 줄 나누기 (그리기 전에 높이 계산)
+  const SFS=30, SLH=Math.round(30*1.85);
+  const sub=`${who}의 따뜻한 책임감과 열정으로 우리 클럽을 더욱 빛내주시기를 부탁드립니다.`;
+  ctx.font=F(400,SFS);
+  let sline='';
+  const subLines=[];
+  sub.split(/(\s+)/).forEach(w=>{
+    if(w==='')return;
+    const t=sline+w;
+    if(ctx.measureText(t).width>bodyW && sline){ subLines.push(sline); sline=w.trim()?w:''; }
+    else sline=t;
+  });
+  if(sline)subLines.push(sline);
+  const blockH=lines.length*BLH+36+subLines.length*SLH+(sched.note?70:0);
+  const gapTop=cardY+cardH, gapBot=H-bottomH;
+  const bodyY=Math.round(gapTop+Math.max(60,(gapBot-gapTop-blockH)/2));
+
   let by=bodyY;
   lines.forEach(ln=>{
     let lx=bodyX;
@@ -886,18 +912,8 @@ function generateCert(){
   ctx.fillStyle=C.gold; ctx.fillRect(PAD,bodyY,6,by-bodyY);
 
   // 부연 문구
-  const SFS=30, SLH=Math.round(30*1.85);
-  const sub='두 분의 따뜻한 책임감과 열정으로 우리 클럽을 더욱 빛내주시기를 부탁드립니다.';
   ctx.font=F(400,SFS); ctx.fillStyle=C.t45;
-  let sy=by+36, sline='';
-  const subLines=[];
-  sub.split(/(\s+)/).forEach(w=>{
-    if(w==='')return;
-    const t=sline+w;
-    if(ctx.measureText(t).width>bodyW && sline){ subLines.push(sline); sline=w.trim()?w:''; }
-    else sline=t;
-  });
-  if(sline)subLines.push(sline);
+  let sy=by+36;
   subLines.forEach(l=>{ ctx.fillText(l,bodyX,sy+Math.round((SLH-SFS)/2)); sy+=SLH; });
 
   // 특이사항 경고줄 (본문 아래)
@@ -906,10 +922,7 @@ function generateCert(){
     ctx.fillText(`⚠  ${sched.note}`,bodyX,sy+30);
   }
 
-  // ══════════ 하단 고정 블록 ══════════
-  const FOOT_PB=40, FOOT_FS=20, SIG_MT=68, SIG_PT=52, SLOG_H=86;
-  const sigH=24+18+42+20+23;
-  const bottomH=SLOG_H+SIG_MT+SIG_PT+sigH+32+FOOT_FS+FOOT_PB;
+  // ══════════ 하단 고정 블록 (높이 상수는 본문 앞에서 정의) ══════════
   let cy=H-bottomH;
 
   // 슬로건 밴드
@@ -939,13 +952,29 @@ function generateCert(){
   ctx.fillStyle=C.t35; ctx.font=F(400,23);
   ctx.fillText(ms.map(m=>`${m.name} ${formatPhone(m.phone)}`).join('   /   '),PAD,cy+24+18+42+20);
 
-  // 직인 (라운드 사각)
-  const SZ=120, SX=W-PAD-SZ, SY=cy+sigH-SZ;
-  ctx.fillStyle='rgba(224,72,59,0.11)'; rr(SX,SY,SZ,SZ,16); ctx.fill();
-  ctx.strokeStyle=C.seal; ctx.lineWidth=5; rr(SX,SY,SZ,SZ,16); ctx.stroke();
-  ctx.fillStyle=C.seal; ctx.font=F(700,46);
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText('印',SX+SZ/2,SY+SZ/2+2);
+  // 직인 (원형: 바깥 둘레 클럽명 · 가운데 남부회장) (Ver3.1)
+  const SR=68, SCX=W-PAD-SR, SCY=cy+sigH-SR+6;
+  ctx.save();
+  ctx.fillStyle='rgba(224,72,59,0.10)';
+  ctx.beginPath(); ctx.arc(SCX,SCY,SR,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=C.seal; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.arc(SCX,SCY,SR-3,0,Math.PI*2); ctx.stroke();
+  ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(SCX,SCY,SR-30,0,Math.PI*2); ctx.stroke();
+  ctx.fillStyle=C.seal; ctx.textAlign='center'; ctx.textBaseline='middle';
+  // 위쪽 호: 클럽명(바로 선 글자), 아래쪽: 별 2개
+  ctx.font=F(700,17);
+  const ring=[...'부송배드민턴클럽'], RR=SR-16, a0=-Math.PI*0.86, a1=-Math.PI*0.14;
+  ring.forEach((ch,i)=>{
+    const a=a0+(a1-a0)*i/(ring.length-1);
+    ctx.save(); ctx.translate(SCX+RR*Math.cos(a),SCY+RR*Math.sin(a)); ctx.rotate(a+Math.PI/2);
+    ctx.fillText(ch,0,0); ctx.restore();
+  });
+  ctx.font=F(700,15);
+  [Math.PI*0.72,Math.PI*0.28].forEach(a=>ctx.fillText('★',SCX+RR*Math.cos(a),SCY+RR*Math.sin(a)));
+  ctx.font=F(900,21);
+  ctx.fillText('남부',SCX,SCY-12); ctx.fillText('회장',SCX,SCY+13);
+  ctx.restore();
   ctx.textAlign='left'; ctx.textBaseline='top';
   cy+=sigH+32;
 
@@ -1058,6 +1087,17 @@ const SERVICE_QUOTES=[
   "봉사는 받은 것을 돌려주는 가장 아름다운 운동입니다.",
   "당신이 있어 부송의 코트는 늘 새 아침입니다."
 ];
+// 겨울(12~2월 시작 조) 전용 글귀
+const WINTER_QUOTES=[
+  "찬 바람 부는 계절에도 코트는 당신 덕에 따뜻합니다.",
+  "겨울 아침 먼저 여는 문, 그 손길이 부송의 온기입니다.",
+  "쌓이는 눈보다 쌓이는 정성이 코트를 빛냅니다.",
+  "추운 날 닦은 바닥 위로 모두의 셔틀콕이 힘차게 납니다.",
+  "한 해의 끝과 시작을 지키는 손길에 감사드립니다.",
+  "꺼진 불, 잠긴 문 하나까지 당신의 책임이 부송을 지킵니다.",
+  "따뜻한 마음으로 닦은 코트는 겨울에도 차갑지 않습니다.",
+  "새해에도 부송의 코트는 당신의 손끝에서 시작됩니다."
+];
 // ── 부송의 마음 (당번 전날 알림 문자) · 회차 진행 3단계(시작·중반·마무리)로 선택 ──
 const POEM_CLOSE='두 분이 계셔서 부송은 오늘도 빛납니다.';
 const SERVICE_POEMS=[
@@ -1065,7 +1105,12 @@ const SERVICE_POEMS=[
   '부송의 한가운데를 묵묵히 지키는 두 분의 정성,',        // ② 중반
   '부송의 한 계절을 끝까지 함께 맺는 두 분의 수고,'       // ③ 마무리
 ];
-function pickQuote(seed){const n=SERVICE_QUOTES.length;return SERVICE_QUOTES[(((seed||0)%n)+n)%n];}
+function pickQuote(sched){
+  const mo=sched&&sched.startDate?+sched.startDate.slice(5,7):0;
+  const set=(mo===12||mo===1||mo===2)?WINTER_QUOTES:SERVICE_QUOTES;   // 시작 월로 계절 묶음 선택
+  const n=set.length, seed=(sched&&sched.id)||0;
+  return set[((seed%n)+n)%n];
+}
 function pickPoem(sched){
   let stage=0;
   const r=sched&&ROUNDS.find(x=>sched.startDate>=x.start && sched.startDate<=x.end);
@@ -1103,7 +1148,7 @@ ${sched.note?`⚠️ ${sched.note}`:''}
 변경 시 임원진에 사전 연락 필수
 
 🌿 오늘의 봉사 한마디
-「${pickQuote(sched.id)}」
+「${pickQuote(sched)}」
 
 감사합니다 🙏
 -부송 배드민턴클럽 남부회장-`;
